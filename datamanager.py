@@ -29,10 +29,19 @@ class DataManager:
     sumcol=df["Price"].sum()
     return sumcol
 
-  def getaverage(self,category):
+  def getcategorystats(self,category):
     df=pd.read_csv(self.file_name, encoding="utf-8")
-    avg = df[df["Category"] == category]["Price"].mean()
-    return avg
+    category_prices=df[df["Category"] == category]["Price"]
+
+    if category_prices.empty:
+      return 0, 0, 0, 0, 0
+
+    avg =category_prices.mean()
+    max_price = category_prices.max()
+    min_price = category_prices.min()
+    total=category_prices.sum()
+    count=category_prices.count()
+    return avg,max_price,min_price,total,count
 
 def get_csv_files():
   return [file for file in os.listdir() if file.endswith(".csv")]

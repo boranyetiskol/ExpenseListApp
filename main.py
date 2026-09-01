@@ -1,11 +1,9 @@
 import os
-
-import numpy as np
 import tkinter as tk
 from tkinter import messagebox, StringVar, Radiobutton
-import pandas as pd
-import matplotlib as plt
+import matplotlib.pyplot as plt
 import datamanager as dm
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 
 class App:
@@ -154,12 +152,10 @@ class App:
         self.min_max_label = tk.Label(self.right_panel, text="En Yüksek / En Düşük: -", font=("Arial", 11))
         self.min_max_label.pack(pady=10)
 
-
         self.category_stats_label = tk.Label(self.right_panel, text="Kategori Dağılımı: -", font=("Arial", 11))
         self.category_stats_label.pack(pady=10)
 
         self.updatestats()
-
 
     def expenseaddition(self):
 
@@ -173,7 +169,7 @@ class App:
             return
 
         try:
-            self.int_amount=int(self.expense_amount)
+
             self.data.addexpense(self.expense_date,self.expense_type,self.expense_amount,self.expense_name)
             tk.messagebox.showinfo("Başarılı","Harcama başarıyla eklendi.")
 
@@ -209,21 +205,54 @@ class App:
     def updatestats(self):
 
         df = self.data.getexpense()
-        if df.empty:
-            return
-        df["Price"] = pd.to_numeric(df["Price"])
-        categories= df["Category"].unique()
-        stats_lines=[]
-        for cat in categories:
-            cat_df=df[df["Category"] == cat]
-            total_price=cat_df["Price"].sum()
-            avg=cat_df["Price"].mean()
-            length=len(cat_df)
-            max_row=cat_df.loc[cat_df["Price"].idmax()]
-            min_row=cat_df.loc[cat_df["Price"].idmin()]
-            text=(f"{cat} ->Toplam Harcama:{total_price} | Ortalama Harcama:{avg} | En Yüksek: {max_row['ExpenseName']} ({max_row['Price']} TL) |"
-                  f" En düşük:{min_row['ExpenseName']} ({min_row['Price']} TL) | Harcama Adedi:{length}")
-            stats_lines.append(text)
-        self.category_stats_label.config(text="\n".join(stats_lines))
+        total=self.data.totalexpense()
+        self.total_label.config(text=f"Toplam Harcama: {total} TL")
 
-aaa = App()
+        if not df.empty and "Price" in df.columns and len(df) > 0:
+            max_price = df["Price"].max()
+            min_price = df["Price"].min()
+            self.min_max_label.config(
+                text=f"En Yüksek: {max_price} TL / En Düşük: {min_price} TL"
+            )
+        else:
+            self.min_max_label.config(text="En Yüksek / En Düşük: -")
+
+        categories=df["Category"].unique()
+        text_lines=[]
+        for cat in categories:
+            avg, max_price, min_price, total, count = self.data.getcategorystats(cat)
+            if count>0:
+                text = (
+                    f"{cat} ->Toplam Harcama:{total} TL | Ortalama Harcama:{avg} TL | En Yüksek: {max_price} TL |"
+                    f" En düşük:{min_price} TL | Harcama Adedi:{count}")
+                text_lines.append(text)
+        if not text_lines:
+            final_text = "Henüz harcama bulunmuyor."
+        else:
+            final_text = "\n\n".join(text_lines)
+
+        self.category_stats_label.config(text=final_text,justify="left")
+        self.piechart()
+
+    def piechart(self):
+
+        df=self.data.getexpense()
+        if df.empty or "Price" not in df.columns:
+            return
+        category_totals = df.groupby("Category")["Price"].sum()
+        labels = category_totals.index
+        sizes = category_totals.values
+        if hasattr(self, "canvas"):
+            self.canvas.get_tk_widget().destroy()
+
+        fig, ax = plt.subplots(figsize=(4, 3.5), dpi=100)
+        ax.pie(sizes, labels=labels, autopct="%1.1f%%", startangle=90)
+        ax.axis("equal")
+        plt.tight_layout()
+
+        self.canvas = FigureCanvasTkAgg(fig, master=self.right_panel)
+        self.canvas.draw()
+        self.canvas.get_tk_widget().pack(pady=10)
+
+if __name__ == "__main__":
+    expense_list_app = App()
